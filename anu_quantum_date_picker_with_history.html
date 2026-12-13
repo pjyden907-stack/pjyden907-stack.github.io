@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>ANU Quantum Date Picker</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#121d30;--line:#29364c;--muted:#9ba9bd;--text:#f4f7fb;--accent:#91b2ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b2b49 0,#0b1220 55%);color:var(--text);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;place-items:start center;padding:24px}
+main{width:min(100%,680px);margin:auto}.eyebrow{font-size:12px;letter-spacing:.16em;color:#a9baff;font-weight:700}.card{margin-top:14px;padding:clamp(20px,5vw,34px);border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,rgba(24,37,59,.97),rgba(15,24,40,.97));box-shadow:0 24px 80px #0006}
+h1{font-size:clamp(27px,6vw,38px);line-height:1.15;margin:10px 0}.lead{color:var(--muted);line-height:1.65;margin:0 0 24px}
+label{display:block;font-size:14px;font-weight:650;margin:0 0 8px}.field{margin:17px 0}input{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:#0c1525;color:var(--text);font:inherit;min-height:48px}input:focus{outline:2px solid var(--accent);outline-offset:2px}.dates{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+button{border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:700;cursor:pointer}.primary{width:100%;margin-top:8px;color:#091225;background:linear-gradient(100deg,#91b2ff,#b7a0ff)}button:disabled{opacity:.55;cursor:wait}.secondary{background:transparent;color:var(--text);border:1px solid var(--line);padding:9px 12px;font-size:13px}.danger{color:#ffb4b4;border-color:#71434a}
+.status{min-height:24px;text-align:center;color:var(--muted);font-size:14px;margin:16px 0 8px}.result{display:none;text-align:center;margin-top:16px;padding:22px 14px;border:1px solid #43557a;border-radius:18px;background:#101b30}.result.show{display:block}.result small{color:#aab8d0;letter-spacing:.16em;font-weight:700}.date{font-size:clamp(27px,7vw,40px);font-weight:800;margin:12px 0 3px}.weekday{color:#b7c4d8}.quantum{font-size:12px;color:var(--muted);margin:14px 0;overflow-wrap:anywhere}.note{font-size:12px;line-height:1.65;color:var(--muted);margin-top:18px}.api-link{color:#b8c8ff}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.history-list{display:flex;flex-direction:column;gap:9px;margin-top:15px}.history-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px;border:1px solid var(--line);border-radius:13px;background:#0c1525}.history-date{font-weight:700}.history-meta{font-size:12px;color:var(--muted);margin-top:4px}.history-empty{color:var(--muted);font-size:14px;padding:18px 0;text-align:center}.actions{display:flex;gap:8px;flex-wrap:wrap}.count{font-size:12px;color:var(--muted)}@media(max-width:430px){body{padding:13px}.dates{grid-template-columns:1fr}.card{border-radius:18px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">ANU · QUANTUM RANDOM NUMBER GENERATOR</div>
+  <section class="card">
+    <div class="row"><span class="eyebrow">QUANTUM DATE DRAW</span><span style="font-size:12px;color:#b9c7df">ANU QRNG</span></div>
+    <h1>무작위 날짜 추첨</h1>
+    <p class="lead">날짜 범위를 정하면 호주국립대학교(ANU)의 양자 난수를 이용해 하루를 추첨합니다.</p>
+    <div class="field">
+      <label for="apiKey">ANU API Key</label>
+      <input id="apiKey" type="password" autocomplete="off" placeholder="발급받은 API 키 입력">
+      <p class="note" style="margin-top:8px">API 키는 이 페이지에서 요청할 때만 사용하며 저장하지 않습니다. <a class="api-link" href="https://quantumnumbers.anu.edu.au/" target="_blank" rel="noopener">ANU QRNG에서 API 키 발급 ↗</a></p>
+    </div>
+    <div class="dates">
+      <div class="field"><label for="startDate">시작 날짜</label><input id="startDate" type="date"></div>
+      <div class="field"><label for="endDate">종료 날짜</label><input id="endDate" type="date"></div>
+    </div>
+    <button class="primary" id="draw">⚛ 양자 난수로 날짜 추첨</button>
+    <div class="status" id="status" role="status" aria-live="polite">날짜 범위를 설정하고 추첨 버튼을 누르세요.</div>
+    <section class="result" id="result" aria-live="polite">
+      <small>YOUR QUANTUM DATE</small>
+      <div class="date" id="pickedDate"></div>
+      <div class="weekday" id="pickedWeekday"></div>
+      <div class="quantum" id="quantumInfo"></div>
+      <button class="secondary" id="copy">날짜 복사</button>
+    </section>
+    <p class="note">시작일과 종료일을 모두 포함합니다. 날짜별 확률이 같아지도록 난수의 편향을 제거합니다.</p>
+  </section>
+
+  <section class="card">
+    <div class="history-head">
+      <div><div class="eyebrow">SAVED LOCALLY</div><h2 style="font-size:22px;margin:7px 0 0">추첨 기록</h2></div>
+      <span class="count" id="recordCount">0개 저장됨</span>
+    </div>
+    <div class="actions" style="margin-top:14px">
+      <button class="secondary" id="export">CSV 내보내기</button>
+      <button class="secondary danger" id="clear">전체 기록 삭제</button>
+    </div>
+    <div class="history-list" id="historyList"></div>
+    <p class="note">기록과 마지막 날짜 범위는 이 브라우저에 자동 저장됩니다. 같은 기기·브라우저에서 이 HTML 파일을 다시 열면 기록이 복원됩니다. 브라우저 데이터 삭제, 시크릿 모드, 다른 브라우저·기기에서는 기록이 공유되지 않습니다.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const STORAGE_KEY = 'anuQuantumDatePicker.records.v1';
+  const SETTINGS_KEY = 'anuQuantumDatePicker.settings.v1';
+  const pad = n => String(n).padStart(2,'0');
+  const toISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const today = new Date();
+  const savedSettings = readJSON(SETTINGS_KEY, {});
+  $('startDate').value = savedSettings.start || toISO(today);
+  const nextYear = new Date(today); nextYear.setFullYear(nextYear.getFullYear()+1);
+  $('endDate').value = savedSettings.end || toISO(nextYear);
+  const utcDay = s => { const [y,m,d]=s.split('-').map(Number); return Date.UTC(y,m-1,d); };
+  const weekdayNames = ['일요일','월요일','화요일','수요일','목요일','금요일','토요일'];
+  let records = readJSON(STORAGE_KEY, []);
+  if (!Array.isArray(records)) records = [];
+  renderHistory();
+
+  function readJSON(key, fallback) {
+    try { const raw=localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+    catch { return fallback; }
+  }
+  function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({start:$('startDate').value,end:$('endDate').value})); }
+    catch { $('status').textContent='브라우저 저장 공간에 접근할 수 없습니다.'; }
+  }
+  function saveRecords() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(records)); renderHistory(); return true; }
+    catch { $('status').textContent='기록 저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.'; return false; }
+  }
+  $('startDate').addEventListener('change',saveSettings);
+  $('endDate').addEventListener('change',saveSettings);
+
+  $('draw').addEventListener('click', async () => {
+    const key=$('apiKey').value.trim(), start=$('startDate').value, end=$('endDate').value;
+    $('result').classList.remove('show');
+    if(!key){$('status').textContent='ANU API 키를 먼저 입력해 주세요.';$('apiKey').focus();return;}
+    if(!start||!end||utcDay(start)>utcDay(end)){$('status').textContent='시작일과 종료일을 올바르게 설정해 주세요.';return;}
+    const count=(utcDay(end)-utcDay(start))/86400000+1;
+    if(!Number.isSafeInteger(count)||count<1||count>65536){$('status').textContent='날짜 범위는 최대 65,536일로 설정해 주세요.';return;}
+    saveSettings();
+    const btn=$('draw');btn.disabled=true;btn.textContent='양자 난수 수신 중…';$('status').textContent='ANU QRNG에 연결하고 있습니다.';
+    try{
+      const limit=Math.floor(65536/count)*count;
+      let offset=null,raw=null;
+      for(let attempt=0;attempt<6&&offset===null;attempt++){
+        const response=await fetch('https://api.quantumnumbers.anu.edu.au/?length=32&type=uint16',{headers:{'x-api-key':key}});
+        if(!response.ok){
+          if(response.status===401||response.status===403)throw new Error('API 키가 유효하지 않거나 권한이 없습니다. 키를 확인해 주세요.');
+          throw new Error(`ANU 서버 응답 오류 (${response.status})`);
+        }
+        const payload=await response.json();
+        if(!Array.isArray(payload.data))throw new Error('서버에서 예상한 난수 형식이 반환되지 않았습니다.');
+        for(const value of payload.data){
+          if(Number.isInteger(value)&&value>=0&&value<=65535&&value<limit){raw=value;offset=value%count;break;}
+        }
+      }
+      if(offset===null)throw new Error('유효한 난수를 얻지 못했습니다. 다시 시도해 주세요.');
+      const selected=new Date(utcDay(start)+offset*86400000);
+      const formatted=`${selected.getUTCFullYear()}년 ${selected.getUTCMonth()+1}월 ${selected.getUTCDate()}일`;
+      const timestamp=new Date().toISOString();
+      const record={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()),date:formatted,isoDate:selected.toISOString().slice(0,10),weekday:weekdayNames[selected.getUTCDay()],start,end,timestamp,raw,offset,count};
+      records.unshift(record);
+      saveRecords();
+      $('pickedDate').textContent=formatted;$('pickedWeekday').textContent=weekdayNames[selected.getUTCDay()];
+      $('quantumInfo').textContent=`ANU QRNG · uint16: ${raw} · 범위 내 위치: ${offset+1} / ${count}`;
+      $('result').classList.add('show');$('status').textContent='추첨 완료 — 결과를 기기에 자동 저장했습니다.';
+    }catch(error){$('status').textContent=error.message||'연결에 실패했습니다. 인터넷 연결과 API 키를 확인해 주세요.';}
+    finally{btn.disabled=false;btn.textContent='⚛ 양자 난수로 날짜 추첨';}
+  });
+
+  function renderHistory(){
+    const list=$('historyList');list.replaceChildren();
+    $('recordCount').textContent=`${records.length}개 저장됨`;
+    if(!records.length){const empty=document.createElement('div');empty.className='history-empty';empty.textContent='아직 추첨 기록이 없습니다.';list.append(empty);return;}
+    records.forEach(record=>{
+      const item=document.createElement('div');item.className='history-item';
+      const info=document.createElement('div');info.style.minWidth='0';
+      const date=document.createElement('div');date.className='history-date';date.textContent=record.date;
+      const meta=document.createElement('div');meta.className='history-meta';
+      const when=new Date(record.timestamp);
+      meta.textContent=`${when.toLocaleString('ko-KR')} · 범위 ${record.start} ~ ${record.end}`;
+      info.append(date,meta);
+      const del=document.createElement('button');del.className='secondary danger';del.textContent='삭제';del.setAttribute('aria-label',record.date+' 기록 삭제');
+      del.addEventListener('click',()=>{records=records.filter(r=>r.id!==record.id);saveRecords();});
+      item.append(info,del);list.append(item);
+    });
+  }
+
+  $('clear').addEventListener('click',()=>{
+    if(!records.length){$('status').textContent='삭제할 기록이 없습니다.';return;}
+    if(!confirm(`저장된 추첨 기록 ${records.length}개를 모두 삭제할까요? 이 작업은 되돌릴 수 없습니다.`))return;
+    records=[];saveRecords();$('status').textContent='모든 추첨 기록을 삭제했습니다.';
+  });
+
+  $('export').addEventListener('click',()=>{
+    if(!records.length){$('status').textContent='내보낼 기록이 없습니다.';return;}
+    const quote=value=>'"'+String(value??'').replace(/"/g,'""')+'"';
+    const rows=[['추첨 날짜','요일','추첨 시각','시작 날짜','종료 날짜','ANU 난수','범위 내 위치'],...records.map(r=>[r.date,r.weekday,new Date(r.timestamp).toLocaleString('ko-KR'),r.start,r.end,r.raw,r.offset+1])];
+    const csv='\uFEFF'+rows.map(row=>row.map(quote).join(',')).join('\r\n');
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='ANU_날짜_추첨기록.csv';document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+    $('status').textContent='CSV 파일로 기록을 내보냈습니다.';
+  });
+
+  $('copy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText($('pickedDate').textContent);$('copy').textContent='복사 완료';}
+    catch{$('copy').textContent='복사할 수 없습니다';}
+  });
+})();
+</script>
+</body>
+</html>
